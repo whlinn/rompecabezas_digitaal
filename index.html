@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#fff4f6">
+<title>Una pequeña misión para ti</title>
+<style>
+  :root { --pink:#d9829c; --deep:#713f55; --soft:#fff4f6; --line:#efd5de; --gold:#c59b57; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; padding:28px 14px 42px; color:var(--deep); background:radial-gradient(circle at top,#fff 0,#fff4f6 55%,#f8e8ee 100%); font-family:Georgia,'Times New Roman',serif; text-align:center; }
+  main { width:min(100%,760px); margin:0 auto; }
+  .eyebrow { font:600 11px/1.4 Arial,sans-serif; letter-spacing:.24em; text-transform:uppercase; color:#b47a8e; }
+  h1 { margin:12px 0 8px; font-size:clamp(29px,6vw,44px); font-weight:500; }
+  .intro { max-width:540px; margin:0 auto 22px; color:#8c6877; font:15px/1.6 Arial,sans-serif; }
+  .panel { padding:clamp(16px,4vw,28px); background:rgba(255,255,255,.78); border:1px solid var(--line); border-radius:22px; box-shadow:0 12px 35px #9b60721a; }
+  .status { display:flex; justify-content:space-between; gap:12px; align-items:center; max-width:420px; margin:0 auto 12px; color:#98677a; font:12px Arial,sans-serif; }
+  .progress { height:6px; max-width:420px; margin:0 auto 18px; overflow:hidden; border-radius:99px; background:#f3e1e7; }
+  .progress > div { height:100%; width:0; background:linear-gradient(90deg,#d9829c,#c59b57); transition:width .25s ease; }
+  .board { width:min(100%,420px); aspect-ratio:1356/1556; margin:0 auto 22px; display:grid; grid-template-columns:repeat(4,1fr); grid-template-rows:repeat(4,1fr); gap:3px; padding:5px; border-radius:12px; background:#f0dce3; box-shadow:0 5px 18px #713f5520; touch-action:none; }
+  .slot { min-width:0; min-height:0; position:relative; border:1px dashed #d8aeba; border-radius:4px; background:rgba(255,255,255,.56); }
+  .slot.over { outline:3px solid #d9829c; outline-offset:-3px; background:#fce8ee; }
+  .tile { width:100%; aspect-ratio:1356/1556; border:1px solid #fff; border-radius:7px; box-shadow:0 2px 7px #713f5522; background-image:url('sorpresa.webp'); background-repeat:no-repeat; cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .tile:active { cursor:grabbing; }
+  .tile.selected { outline:3px solid var(--gold); outline-offset:2px; transform:scale(.97); }
+  .slot .tile { height:100%; aspect-ratio:auto; border-radius:3px; box-shadow:none; cursor:default; }
+  .tray-title { margin:4px 0 12px; font:12px Arial,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#a87989; }
+  .tray { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; width:min(100%,420px); margin:0 auto; }
+  .tray .tile { max-width:96px; justify-self:center; }
+  .tray .tile:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+  .hint { margin:17px auto 0; max-width:460px; color:#9b7b88; font:12px/1.5 Arial,sans-serif; }
+  button { margin-top:20px; padding:11px 20px; border:1px solid #e6bdca; border-radius:99px; background:#fff; color:#98677a; font:13px Arial,sans-serif; cursor:pointer; }
+  button:hover { background:#fff4f6; }
+  .complete { display:none; margin:22px auto 0; animation:fade .7s ease both; }
+  .complete.show { display:block; }
+  .complete h2 { margin:0 0 8px; font-size:clamp(25px,5vw,34px); font-weight:500; }
+  .complete p { max-width:480px; margin:0 auto 18px; color:#8c6877; font:15px/1.7 Arial,sans-serif; }
+  .reveal { display:block; width:min(100%,390px); height:auto; margin:0 auto; border:7px solid white; border-radius:14px; box-shadow:0 8px 25px #713f5525; }
+  .signature { margin-top:18px!important; font-family:Georgia,serif!important; font-style:italic; color:#b47a8e!important; }
+  .drag-ghost { position:fixed; z-index:99; width:76px; pointer-events:none; opacity:.94; transform:translate(-50%,-50%) scale(1.04); box-shadow:0 8px 22px #713f5540; }
+  @keyframes fade { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+  @media (max-width:420px) { body{padding:22px 10px 32px}.panel{padding:14px 10px}.tray{gap:8px}.intro{font-size:14px}.status{font-size:11px} }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">Una sorpresa para ti</div>
+  <h1>Una pequeña misión 💗</h1>
+  <p class="intro">Hay una foto escondida esperando por ti. Junta las piezas y descubre qué sorpresa preparé.</p>
+  <section class="panel" id="gamePanel">
+    <div class="status"><span id="count">0 de 16 piezas</span><span id="percent">0%</span></div>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="board" id="board" aria-label="Tablero del rompecabezas"></div>
+    <div class="tray-title">Piezas mezcladas</div>
+    <div class="tray" id="tray" aria-label="Piezas disponibles"></div>
+    <p class="hint">En celular: toca una pieza y después el espacio donde crees que va. También puedes arrastrarla. En computador, arrastra con el mouse.</p>
+    <button id="reset" type="button">Mezclar de nuevo</button>
+  </section>
+  <section class="complete" id="complete">
+    <div class="eyebrow">Misión cumplida</div>
+    <h2>¡Lo encontraste! ✨</h2>
+    <p>Entre tantas piezas, había una pequeña historia esperando a que la descubrieras. Y pensar que, de alguna forma, nuestros caminos terminaron encontrándose.</p>
+    <img class="reveal" src="sorpresa.webp" alt="La sorpresa final: una foto de dos niños abrazados" />
+    <p class="signature">Con cariño, desde Santiago 💗</p>
+  </section>
+</main>
+<script>
+(() => {
+  const N = 4, TOTAL = N*N;
+  const board = document.getElementById('board');
+  const tray = document.getElementById('tray');
+  const count = document.getElementById('count');
+  const percent = document.getElementById('percent');
+  const bar = document.getElementById('bar');
+  const complete = document.getElementById('complete');
+  const reset = document.getElementById('reset');
+  let selected = null, placed = 0, dragging = null, ghost = null;
+  const tiles = new Map();
+
+  function positionTile(el, index) {
+    const row = Math.floor(index/N), col = index%N;
+    el.style.backgroundSize = `${N*100}% ${N*100}%`;
+    el.style.backgroundPosition = `${col/(N-1)*100}% ${row/(N-1)*100}%`;
+  }
+  function makeTile(index) {
+    const el = document.createElement('div');
+    el.className = 'tile'; el.tabIndex = 0; el.setAttribute('role','button');
+    el.setAttribute('aria-label',`Pieza ${index+1}`); el.dataset.index = index;
+    positionTile(el,index);
+    el.addEventListener('click', () => chooseTile(el));
+    el.addEventListener('keydown', e => { if(e.key==='Enter' || e.key===' '){e.preventDefault();chooseTile(el);} });
+    el.addEventListener('pointerdown', startDrag);
+    return el;
+  }
+  function chooseTile(el) {
+    if(el.dataset.locked==='1') return;
+    if(selected===el){el.classList.remove('selected');selected=null;return;}
+    if(selected) selected.classList.remove('selected');
+    selected=el; el.classList.add('selected');
+  }
+  function place(el, slot) {
+    if(!el || !slot || slot.dataset.filled==='1') return;
+    if(Number(slot.dataset.target)!==Number(el.dataset.index)) {
+      slot.animate([{backgroundColor:'#f7dbe4'},{backgroundColor:'rgba(255,255,255,.56)'}],{duration:300});
+      return;
+    }
+    slot.appendChild(el); slot.dataset.filled='1'; el.dataset.locked='1'; el.classList.remove('selected');
+    el.tabIndex=-1; selected=null; placed++; update();
+    if(placed===TOTAL) setTimeout(()=>complete.classList.add('show'),450);
+  }
+  function update(){ const p=Math.round(placed/TOTAL*100); count.textContent=`${placed} de ${TOTAL} piezas`; percent.textContent=`${p}%`; bar.style.width=`${p}%`; }
+  function startDrag(e) {
+    const el=e.currentTarget;
+    if(el.dataset.locked==='1') return;
+    e.preventDefault();
+    dragging=el;
+    ghost=el.cloneNode(true); ghost.classList.add('drag-ghost'); ghost.style.width=`${Math.max(58,Math.min(90,el.getBoundingClientRect().width))}px`; document.body.appendChild(ghost);
+    moveGhost(e.clientX,e.clientY);
+    try{el.setPointerCapture(e.pointerId);}catch(_){ }
+    el.style.opacity='.35';
+    const move=ev=>{if(dragging===el){ev.preventDefault();moveGhost(ev.clientX,ev.clientY);}};
+    const end=ev=>{
+      if(dragging!==el)return;
+      document.removeEventListener('pointermove',move);
+      document.removeEventListener('pointerup',end);
+      document.removeEventListener('pointercancel',end);
+      el.style.opacity='1';
+      const target=document.elementFromPoint(ev.clientX,ev.clientY);
+      const slot=target && target.closest('.slot');
+      if(slot) place(el,slot);
+      ghost?.remove(); ghost=null; dragging=null;
+    };
+    document.addEventListener('pointermove',move,{passive:false});
+    document.addEventListener('pointerup',end); document.addEventListener('pointercancel',end);
+  }
+  function moveGhost(x,y){if(ghost){ghost.style.left=x+'px';ghost.style.top=y+'px';}}
+  function build(){
+    board.innerHTML=''; tray.innerHTML=''; complete.classList.remove('show'); placed=0; selected=null; tiles.clear(); update();
+    for(let i=0;i<TOTAL;i++){const slot=document.createElement('div');slot.className='slot';slot.dataset.target=i;slot.addEventListener('click',()=>{if(selected)place(selected,slot);});board.appendChild(slot);}
+    const order=Array.from({length:TOTAL},(_,i)=>i).sort(()=>Math.random()-.5);
+    order.forEach(i=>{const tile=makeTile(i);tiles.set(i,tile);tray.appendChild(tile);});
+  }
+  reset.addEventListener('click',build);
+  build();
+})();
+</script>
+</body>
+</html>
